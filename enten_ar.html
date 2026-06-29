@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Enten – Jagdprüfung AR</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/aframe/1.5.0/aframe.min.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; background: #1a1a2e; font-family: Arial, sans-serif; }
+    #ui-overlay {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 10px;
+      background: rgba(0,0,0,0.75); pointer-events: auto;
+    }
+    #ui-overlay button {
+      padding: 8px 14px; border: none; border-radius: 8px;
+      font-size: 13px; font-weight: bold; cursor: pointer; flex-shrink: 0;
+    }
+    #btn-ar    { background: #e74c3c; color: white; }
+    #btn-reset { background: #2980b9; color: white; }
+    #btn-vr    { background: #27ae60; color: white; }
+    #info-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(0,0,0,0.8); color: white; font-size: 12px;
+      padding: 8px 12px; line-height: 1.5;
+    }
+    #legend {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px;
+    }
+    .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+    .leg-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+<div id="ui-overlay">
+  <button id="btn-ar" onclick="startAR()">📱 AR starten</button>
+  <button id="btn-vr" onclick="startVR()">🥽 VR / 3D</button>
+  <button id="btn-reset" onclick="resetCamera()">🔄 Reset</button>
+  <span style="color:#aaa; font-size:12px; align-self:center; margin-left:4px;">Jagdprüfung – Enten Wildkunde</span>
+</div>
+
+<div id="info-bar">
+  <strong>Einteilung der Enten</strong> — Tippe eine Ente an für Details
+  <div id="legend">
+    <div class="leg"><div class="leg-dot" style="background:#27ae60"></div> Jagdbar</div>
+    <div class="leg"><div class="leg-dot" style="background:#e74c3c"></div> Geschont</div>
+    <div class="leg"><div class="leg-dot" style="background:#3498db"></div> Schwimmante</div>
+    <div class="leg"><div class="leg-dot" style="background:#9b59b6"></div> Tauchente</div>
+  </div>
+  <div id="detail-text" style="margin-top:4px; color:#f1c40f;"></div>
+</div>
+
+<a-scene
+  id="scene"
+  embedded
+  renderer="antialias: true; colorManagement: true;"
+  vr-mode-ui="enabled: false"
+  style="width:100vw; height:100vh;">
+
+  <!-- Kamera -->
+  <a-entity id="rig" position="0 1.6 4">
+    <a-camera
+      id="cam"
+      look-controls="pointerLockEnabled: false; touchEnabled: true"
+      wasd-controls="enabled: false"
+      fov="70">
+      <a-cursor color="white" fuse="false" raycaster="objects: .clickable"></a-cursor>
+    </a-camera>
+  </a-entity>
+
+  <!-- Himmel / Boden -->
+  <a-sky color="#1a1a2e"></a-sky>
+  <a-plane position="0 0 0" rotation="-90 0 0" width="30" height="30"
+    material="color: #0d1117; roughness: 0.9; opacity: 0.85"></a-plane>
+
+  <!-- Gitterlinien für Quadranten -->
+  <a-entity>
+    <a-box position="0 0.01 -4" width="0.05" height="0.02" depth="12" color="#334455"></a-box>
+    <a-box position="-4 0.01 0" width="8" height="0.02" depth="0.05" color="#334455"></a-box>
+  </a-entity>
+
+  <!-- ======================================================= -->
+  <!-- QUADRANT 1: Schwimmenten JAGDBAR — vorne links (+x, +z) -->
+  <!-- ======================================================= -->
+  <a-entity id="q1" position="-4.5 0 1">
+
+    <!-- Tafel Gruppe -->
+    <a-entity position="0 2.2 0">
+      <a-plane width="3.2" height="0.9" color="#1a5276" opacity="0.95"></a-plane>
+      <a-text value="SCHWIMMENTEN – JAGDBAR" align="center" color="#27ae60"
+        width="3" position="0 0.15 0.01" font="exo2bold"></a-text>
+      <a-text value="1.9.–15.1. Stockente | 1.10.–15.1. Rest" align="center"
+        color="white" width="2.6" position="0 -0.18 0.01" font="exo2semibold"></a-text>
+    </a-entity>
+
+    <!-- Merkmale Tafel -->
+    <a-entity position="0 1.4 -1.2">
+      <a-plane width="3.4" height="1.3" color="#0d2137" opacity="0.9"></a-plane>
+      <a-text value="Pürzel ragt aus dem Wasser\nKEIN Anlauf zum Fliegen\nFlachwasserbewohner\nBrüten auch weit vom Wasser\nLatschen in der Körpermitte\nGründeln nach Nahrung"
+        align="left" color="#7fb3d3" width="3" position="-1.4 0.3 0.01" font="exo2semibold" line-height="40"></a-text>
+    </a-entity>
+
+    <!-- Stockente Erpel -->
+    <a-entity id="stockerpel" class="clickable" position="-2.8 0 0"
+      data-info="Stockerpel ♂: GRÜNER Kopf, GELBER Schnabel, weißes Halsband, blauer Flügelspiegel. Jagdzeit: 1.9.–15.1."
+      event-set__mouseenter="scale: 1.1 1.1 1.1" event-set__mouseleave="scale: 1 1 1"
+      onclick="showDetail(this)">
+      <!-- Körper -->
+      <a-ellipsoid position="0 0.22 0" semi-axis-a="0.18 0.13 0.28" color="#8B6914"></a-ellipsoid>
+      <!-- Kopf grün -->
+      <a-sphere position="0 0.42 0.18" radius="0.12" color="#1a7a1a"></a-sphere>
+      <!-- Schnabel gelb -->
+      <a-box position="0 0.41 0.31" width="0.05" height="0.04" depth="0.1" color="#f1c40f"></a-box>
+      <!-- Halsband weiß -->
+      <a-torus position="0 0.34 0.1" radius="0.07" radius-tubular="0.012" color="white" rotation="70 0 0"></a-torus>
+      <!-- Schwanz -->
+      <a-cone position="0 0.3 -0.28" radius-bottom="0.06" radius-top="0.01" height="0.12"
+        color="#4a3500" rotation="-40 0 0"></a-cone>
+      <!-- Flügelstreifen blau -->
+      <a-box position="0.12 0.2 0" width="0.05" height="0.04" depth="0.25" color="#2980b9"></a-box>
+      <!-- Beine -->
+      <a-cylinder position="-0.06 0.05 0.05" radius="0.02" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.06 0.05 0.05" radius="0.02" height="0.12" color="#e67e22"></a-cylinder>
+      <!-- Namensschild -->
+      <a-text value="Stockerpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.65 0"></a-text>
+    </a-entity>
+
+    <!-- Stockente Weibchen -->
+    <a-entity id="stockente-w" class="clickable" position="-1.8 0 0"
+      data-info="Stockente ♀: Braun gemustert, blauer Flügelspiegel erkennbar. Beide Geschlechter jagdbar ab 1.9."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.22 0" semi-axis-a="0.17 0.12 0.26" color="#8B6532"></a-ellipsoid>
+      <a-sphere position="0 0.4 0.16" radius="0.11" color="#7a5c2a"></a-sphere>
+      <a-box position="0 0.39 0.28" width="0.05" height="0.035" depth="0.09" color="#c0873a"></a-box>
+      <a-box position="0.11 0.2 0" width="0.05" height="0.04" depth="0.24" color="#2980b9"></a-box>
+      <a-cylinder position="-0.06 0.05 0.05" radius="0.02" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.06 0.05 0.05" radius="0.02" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cone position="0 0.28 -0.26" radius-bottom="0.05" radius-top="0.01" height="0.1"
+        color="#5a4010" rotation="-40 0 0"></a-cone>
+      <a-text value="Stockente ♀\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.62 0"></a-text>
+    </a-entity>
+
+    <!-- Krickente Erpel -->
+    <a-entity id="krickerpel" class="clickable" position="-0.7 0 0"
+      data-info="Krickerpel ♂: KASTANIENBRAUNER Kopf, GRÜNER Augenstreifen, grüner Flügelspiegel. Kleinste Schwimmante. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.18 0" semi-axis-a="0.13 0.09 0.2" color="#7a6a5a"></a-ellipsoid>
+      <a-sphere position="0 0.34 0.14" radius="0.09" color="#8B3a14"></a-sphere>
+      <!-- Grüner Augenstreifen -->
+      <a-box position="0.06 0.36 0.19" width="0.02" height="0.025" depth="0.05" color="#1a7a1a"></a-box>
+      <a-box position="-0.06 0.36 0.19" width="0.02" height="0.025" depth="0.05" color="#1a7a1a"></a-box>
+      <a-box position="0 0.34 0.24" width="0.04" height="0.03" depth="0.07" color="#8c7a6a"></a-box>
+      <!-- Grüner Flügelspiegel -->
+      <a-box position="0.1 0.16 0" width="0.04" height="0.03" depth="0.18" color="#1a7a1a"></a-box>
+      <a-cylinder position="-0.04 0.04 0.04" radius="0.015" height="0.1" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.04 0.04 0.04" radius="0.015" height="0.1" color="#e67e22"></a-cylinder>
+      <a-text value="Krickerpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.1" position="0 0.55 0"></a-text>
+    </a-entity>
+
+    <!-- Krickente Weibchen -->
+    <a-entity id="krickente-w" class="clickable" position="0.3 0 0"
+      data-info="Krickente ♀: Kleinste Schwimmante, braun gefleckt. Grüner Flügelspiegel wie Erpel."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.17 0" semi-axis-a="0.12 0.085 0.19" color="#8B7a5a"></a-ellipsoid>
+      <a-sphere position="0 0.31 0.13" radius="0.085" color="#7a6a4a"></a-sphere>
+      <a-box position="0 0.3 0.22" width="0.035" height="0.025" depth="0.07" color="#9a7a5a"></a-box>
+      <a-box position="0.09 0.15 0" width="0.04" height="0.03" depth="0.17" color="#1a7a1a"></a-box>
+      <a-cylinder position="-0.04 0.04 0.04" radius="0.015" height="0.1" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.04 0.04 0.04" radius="0.015" height="0.1" color="#e67e22"></a-cylinder>
+      <a-text value="Krickente ♀\nJagdbar" align="center" color="#27ae60"
+        width="1.1" position="0 0.52 0"></a-text>
+    </a-entity>
+
+    <!-- Spießente Erpel -->
+    <a-entity id="spießerpel" class="clickable" position="1.4 0 0"
+      data-info="Spießerpel ♂: LANGER SPITZER SCHWANZ (Namensgebend!), brauner Kopf, weißer Hals. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.2 0" semi-axis-a="0.15 0.1 0.25" color="#a09070"></a-ellipsoid>
+      <a-sphere position="0 0.36 0.15" radius="0.1" color="#7a5a30"></a-sphere>
+      <!-- Weißer Hals-Streifen -->
+      <a-box position="0 0.28 0.12" width="0.06" height="0.1" depth="0.04" color="white"></a-box>
+      <a-box position="0 0.35 0.26" width="0.04" height="0.03" depth="0.08" color="#7a6a5a"></a-box>
+      <!-- Langer Schwanz = ERKENNUNGSMERKMAL -->
+      <a-cone position="0 0.28 -0.38" radius-bottom="0.04" radius-top="0.005" height="0.25"
+        color="#2c2c2c" rotation="-35 0 0"></a-cone>
+      <a-cylinder position="-0.05 0.05 0.04" radius="0.018" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.05 0.05 0.04" radius="0.018" height="0.12" color="#e67e22"></a-cylinder>
+      <a-text value="Spießerpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.58 0"></a-text>
+    </a-entity>
+
+    <!-- Spießente Weibchen -->
+    <a-entity id="spießente-w" class="clickable" position="2.4 0 0"
+      data-info="Spießente ♀: Braun gemustert, kürzerer Schwanz als Erpel, schlanke Erscheinung."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.19 0" semi-axis-a="0.14 0.09 0.23" color="#9a8060"></a-ellipsoid>
+      <a-sphere position="0 0.34 0.14" radius="0.095" color="#8a7050"></a-sphere>
+      <a-box position="0 0.33 0.24" width="0.038" height="0.028" depth="0.08" color="#9a7a5a"></a-box>
+      <a-cone position="0 0.26 -0.28" radius-bottom="0.04" radius-top="0.01" height="0.14"
+        color="#5a4a30" rotation="-35 0 0"></a-cone>
+      <a-cylinder position="-0.05 0.05 0.04" radius="0.017" height="0.11" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.05 0.05 0.04" radius="0.017" height="0.11" color="#e67e22"></a-cylinder>
+      <a-text value="Spießente ♀\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.56 0"></a-text>
+    </a-entity>
+
+    <!-- Pfeifente Erpel -->
+    <a-entity id="pfeiferpel" class="clickable" position="3.6 0 0"
+      data-info="Pfeiferpel ♂: KASTANIENROTER Kopf, CREMEGELBER SCHEITEL (wichtigstes Merkmal!), rosafarbene Brust. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.2 0" semi-axis-a="0.155 0.105 0.23" color="#d4a0a0"></a-ellipsoid>
+      <a-sphere position="0 0.37 0.16" radius="0.105" color="#8B2500"></a-sphere>
+      <!-- Gelber Scheitel = ERKENNUNGSMERKMAL -->
+      <a-box position="0 0.45 0.14" width="0.07" height="0.03" depth="0.08" color="#f1c40f"></a-box>
+      <a-box position="0 0.36 0.27" width="0.04" height="0.03" depth="0.07" color="#7a6a5a"></a-box>
+      <a-cylinder position="-0.055 0.05 0.04" radius="0.017" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.055 0.05 0.04" radius="0.017" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cone position="0 0.28 -0.26" radius-bottom="0.05" radius-top="0.01" height="0.12"
+        color="#5a3a3a" rotation="-38 0 0"></a-cone>
+      <a-text value="Pfeiferpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.6 0"></a-text>
+    </a-entity>
+
+    <!-- Pfeifente Weibchen -->
+    <a-entity id="pfeifente-w" class="clickable" position="4.6 0 0"
+      data-info="Pfeifente ♀: Rotbraun gefärbt, kompakter Körperbau. Beide Geschlechter jagdbar 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.19 0" semi-axis-a="0.145 0.1 0.22" color="#a06040"></a-ellipsoid>
+      <a-sphere position="0 0.35 0.15" radius="0.1" color="#8a5030"></a-sphere>
+      <a-box position="0 0.34 0.26" width="0.038" height="0.028" depth="0.07" color="#9a6a4a"></a-box>
+      <a-cylinder position="-0.05 0.05 0.04" radius="0.017" height="0.11" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.05 0.05 0.04" radius="0.017" height="0.11" color="#e67e22"></a-cylinder>
+      <a-cone position="0 0.27 -0.25" radius-bottom="0.045" radius-top="0.01" height="0.11"
+        color="#5a3a20" rotation="-38 0 0"></a-cone>
+      <a-text value="Pfeifente ♀\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.57 0"></a-text>
+    </a-entity>
+
+  </a-entity><!-- Ende Q1 -->
+
+
+  <!-- ======================================================== -->
+  <!-- QUADRANT 2: Schwimmenten GESCHONT — vorne rechts         -->
+  <!-- ======================================================== -->
+  <a-entity id="q2" position="3 0 1">
+
+    <a-entity position="0 2.2 0">
+      <a-plane width="3.2" height="0.9" color="#4a1010" opacity="0.95"></a-plane>
+      <a-text value="SCHWIMMENTEN – GESCHONT" align="center" color="#e74c3c"
+        width="3" position="0 0.15 0.01" font="exo2bold"></a-text>
+      <a-text value="Ganzjährig geschont – Nicht jagdbar!" align="center"
+        color="white" width="2.8" position="0 -0.18 0.01"></a-text>
+    </a-entity>
+
+    <!-- Löffelente Erpel -->
+    <a-entity id="löffelerpel" class="clickable" position="-1.8 0 0"
+      data-info="Löffelerpel ♂: GRÜNER Kopf, breiter LÖFFELFÖRMIGER Schnabel (Namensgebend!). Ganzjährig GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.2 0" semi-axis-a="0.16 0.105 0.25" color="#c07030"></a-ellipsoid>
+      <a-sphere position="0 0.37 0.15" radius="0.105" color="#1a7a1a"></a-sphere>
+      <!-- Löffelschnabel = ERKENNUNGSMERKMAL -->
+      <a-box position="0 0.36 0.29" width="0.09" height="0.03" depth="0.13" color="#b8860b"
+        geometry="primitive: box; width: 0.09; depth: 0.13" 
+        scale="1 0.3 1"></a-box>
+      <a-box position="0 0.355 0.36" width="0.12" height="0.02" depth="0.04" color="#b8860b"></a-box>
+      <a-cylinder position="-0.055 0.05 0.04" radius="0.018" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.055 0.05 0.04" radius="0.018" height="0.12" color="#e67e22"></a-cylinder>
+      <a-text value="Löffelerpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.6 0"></a-text>
+    </a-entity>
+
+    <!-- Löffelente Weibchen -->
+    <a-entity id="löffelente-w" class="clickable" position="-0.6 0 0"
+      data-info="Löffelente ♀: Braun-gescheckt, ebenfalls breiter Löffelschnabel erkennbar. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.19 0" semi-axis-a="0.15 0.1 0.24" color="#9a7a4a"></a-ellipsoid>
+      <a-sphere position="0 0.35 0.14" radius="0.1" color="#8a6a3a"></a-sphere>
+      <a-box position="0 0.34 0.28" width="0.085" height="0.025" depth="0.12" color="#a07030"></a-box>
+      <a-box position="0 0.335 0.34" width="0.11" height="0.018" depth="0.035" color="#a07030"></a-box>
+      <a-cylinder position="-0.05 0.05 0.04" radius="0.017" height="0.11" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.05 0.05 0.04" radius="0.017" height="0.11" color="#e67e22"></a-cylinder>
+      <a-text value="Löffelente ♀\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.57 0"></a-text>
+    </a-entity>
+
+    <!-- Schnatterente Erpel -->
+    <a-entity id="schnattererpel" class="clickable" position="0.7 0 0"
+      data-info="Schnattererpel ♂: Grauer Körper, grüner Flügelspiegel. Größer als Krickente. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.2 0" semi-axis-a="0.155 0.105 0.24" color="#909090"></a-ellipsoid>
+      <a-sphere position="0 0.37 0.15" radius="0.1" color="#5a7a5a"></a-sphere>
+      <a-box position="0 0.36 0.26" width="0.04" height="0.03" depth="0.08" color="#8a8a8a"></a-box>
+      <a-box position="0.1 0.18 0" width="0.04" height="0.03" depth="0.22" color="#1a7a1a"></a-box>
+      <a-cylinder position="-0.05 0.05 0.04" radius="0.017" height="0.12" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.05 0.05 0.04" radius="0.017" height="0.12" color="#e67e22"></a-cylinder>
+      <a-text value="Schnattererpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.3" position="0 0.6 0"></a-text>
+    </a-entity>
+
+    <!-- Brandente Erpel -->
+    <a-entity id="branderpel" class="clickable" position="2 0 0"
+      data-info="Branderpel ♂: AUFFÄLLIG weiß-schwarz-kastanienbraun gebändert, ROTER Schnabel mit Höcker. Sehr markant. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.21 0" semi-axis-a="0.17 0.11 0.27" color="white"></a-ellipsoid>
+      <!-- Kastanienbrauner Brustgürtel -->
+      <a-torus position="0 0.22 0.05" radius="0.13" radius-tubular="0.04"
+        color="#8B2500" rotation="80 0 0"></a-torus>
+      <!-- Schwarze Kappe -->
+      <a-sphere position="0 0.4 0.16" radius="0.11" color="#1a1a1a"></a-sphere>
+      <!-- Roter Schnabel mit Höcker = ERKENNUNGSMERKMAL -->
+      <a-box position="0 0.4 0.28" width="0.055" height="0.04" depth="0.1" color="#e74c3c"></a-box>
+      <a-sphere position="0 0.43 0.29" radius="0.025" color="#c0392b"></a-sphere>
+      <a-cylinder position="-0.06 0.05 0.04" radius="0.02" height="0.13" color="#e74c3c"></a-cylinder>
+      <a-cylinder position="0.06 0.05 0.04" radius="0.02" height="0.13" color="#e74c3c"></a-cylinder>
+      <a-text value="Branderpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.65 0"></a-text>
+    </a-entity>
+
+    <!-- Knäkente Erpel -->
+    <a-entity id="knäkerpel" class="clickable" position="3.3 0 0"
+      data-info="Knäkerpel ♂: WEISSER ÜBERAUGENSTREIF (Erkennungsmerkmal!), blaugrauer Flügel. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.18 0" semi-axis-a="0.13 0.085 0.2" color="#7a6a5a"></a-ellipsoid>
+      <a-sphere position="0 0.33 0.14" radius="0.09" color="#5a4a30"></a-sphere>
+      <!-- Weißer Überaugenstreif = ERKENNUNGSMERKMAL -->
+      <a-box position="0 0.36 0.18" width="0.14" height="0.015" depth="0.04" color="white"></a-box>
+      <a-box position="0 0.32 0.24" width="0.04" height="0.028" depth="0.07" color="#7a6a5a"></a-box>
+      <!-- Blaugrauer Flügel -->
+      <a-box position="0.1 0.16 0" width="0.04" height="0.025" depth="0.18" color="#7fb3d3"></a-box>
+      <a-cylinder position="-0.04 0.04 0.04" radius="0.015" height="0.1" color="#e67e22"></a-cylinder>
+      <a-cylinder position="0.04 0.04 0.04" radius="0.015" height="0.1" color="#e67e22"></a-cylinder>
+      <a-text value="Knäkerpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.55 0"></a-text>
+    </a-entity>
+
+  </a-entity><!-- Ende Q2 -->
+
+
+  <!-- ======================================================== -->
+  <!-- QUADRANT 3: Tauchenten JAGDBAR — hinten links            -->
+  <!-- ======================================================== -->
+  <a-entity id="q3" position="-5 0 -5">
+
+    <a-entity position="0 2.2 0">
+      <a-plane width="3.5" height="0.9" color="#1a3a1a" opacity="0.95"></a-plane>
+      <a-text value="TAUCHENTEN – JAGDBAR" align="center" color="#27ae60"
+        width="3.2" position="0 0.15 0.01" font="exo2bold"></a-text>
+      <a-text value="Alle: 1.10.–15.1." align="center"
+        color="white" width="3" position="0 -0.18 0.01"></a-text>
+    </a-entity>
+
+    <!-- Merkmale Tafel -->
+    <a-entity position="0 1.4 1">
+      <a-plane width="3.5" height="1.4" color="#0d1f0d" opacity="0.9"></a-plane>
+      <a-text value="Liegen tiefer im Wasser\nBrauchen ANLAUF zum Fliegen\nTiefwasserbewohner\nBrüten in Wassernähe\nLatschen im hinteren Drittel\nHinterzehe MIT Schwimmhaut\nTauchen nach Nahrung (Muscheln)"
+        align="left" color="#7fbf7f" width="3.2" position="-1.5 0.35 0.01" line-height="38"></a-text>
+    </a-entity>
+
+    <!-- Tafelente Erpel -->
+    <a-entity id="tafelerpel" class="clickable" position="-3 0 0"
+      data-info="Tafelerpel ♂: ROSTROTER Kopf, grauer Rücken, schwarze Brust. Tauchente! Anlauf nötig. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <!-- Schwarze Brust -->
+      <a-ellipsoid position="0 0.22 0.08" semi-axis-a="0.13 0.11 0.1" color="#1a1a1a"></a-ellipsoid>
+      <!-- Grauer Körper -->
+      <a-ellipsoid position="0 0.2 -0.05" semi-axis-a="0.16 0.1 0.2" color="#a0a0a0"></a-ellipsoid>
+      <!-- Rostroter Kopf = ERKENNUNGSMERKMAL -->
+      <a-sphere position="0 0.38 0.15" radius="0.11" color="#c0392b"></a-sphere>
+      <a-box position="0 0.37 0.27" width="0.04" height="0.03" depth="0.08" color="#7a5a4a"></a-box>
+      <!-- Latschen hinten -->
+      <a-cylinder position="-0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Tafelerpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.62 0"></a-text>
+    </a-entity>
+
+    <!-- Tafelente Weibchen -->
+    <a-entity id="tafelente-w" class="clickable" position="-1.8 0 0"
+      data-info="Tafelente ♀: Braun-grau, unauffälliger als Erpel. Tauchente, braucht Anlauf."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.2 0" semi-axis-a="0.155 0.1 0.23" color="#8a7060"></a-ellipsoid>
+      <a-sphere position="0 0.36 0.15" radius="0.1" color="#7a6050"></a-sphere>
+      <a-box position="0 0.35 0.26" width="0.038" height="0.028" depth="0.08" color="#7a5a4a"></a-box>
+      <a-cylinder position="-0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Tafelente ♀\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.58 0"></a-text>
+    </a-entity>
+
+    <!-- Bergente Erpel -->
+    <a-entity id="bergerpel" class="clickable" position="-0.4 0 0"
+      data-info="Bergerpel ♂: SCHWARZ-WEISS, schwarzer Kopf mit grünem Glanz, weißer Körper. Sehr kontrastreich. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.21 0" semi-axis-a="0.155 0.105 0.23" color="white"></a-ellipsoid>
+      <a-sphere position="0 0.38 0.16" radius="0.105" color="#0d2137"></a-sphere>
+      <!-- Grüner Glanz am Kopf -->
+      <a-box position="0.06 0.4 0.18" width="0.04" height="0.04" depth="0.04" color="#1a5a1a"
+        opacity="0.6"></a-box>
+      <a-box position="0 0.37 0.27" width="0.042" height="0.03" depth="0.08" color="#3a3a3a"></a-box>
+      <!-- Schwarzer Bürzel -->
+      <a-box position="0 0.22 -0.12" width="0.16" height="0.08" depth="0.1" color="#1a1a1a"></a-box>
+      <a-cylinder position="-0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Bergerpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.62 0"></a-text>
+    </a-entity>
+
+    <!-- Reiherente Erpel -->
+    <a-entity id="reihererpel" class="clickable" position="1 0 0"
+      data-info="Reihererpel ♂: SCHWARZ-WEISS, langer SCHOPF am Hinterkopf (Namensgebend!), gelbe Augen. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.2 0" semi-axis-a="0.155 0.1 0.22" color="white"></a-ellipsoid>
+      <!-- Schwarzer Kopf -->
+      <a-sphere position="0 0.37 0.15" radius="0.105" color="#1a1a1a"></a-sphere>
+      <!-- Schopf = ERKENNUNGSMERKMAL -->
+      <a-cone position="0 0.43 -0.02" radius-bottom="0.02" radius-top="0.005" height="0.2"
+        color="#1a1a1a" rotation="-160 0 0"></a-cone>
+      <!-- Gelbe Augen -->
+      <a-sphere position="0.07 0.39 0.23" radius="0.018" color="#f1c40f"></a-sphere>
+      <a-sphere position="-0.07 0.39 0.23" radius="0.018" color="#f1c40f"></a-sphere>
+      <a-box position="0 0.36 0.27" width="0.04" height="0.028" depth="0.07" color="#3a3a3a"></a-box>
+      <!-- Schwarze Brust -->
+      <a-box position="0 0.25 0.1" width="0.17" height="0.1" depth="0.09" color="#1a1a1a"></a-box>
+      <a-cylinder position="-0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Reihererpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.65 0"></a-text>
+    </a-entity>
+
+    <!-- Samtente Erpel -->
+    <a-entity id="samterpel" class="clickable" position="2.4 0 0"
+      data-info="Samterpel ♂: GANZ SCHWARZ, weißer Augenfleck, orangeroter Schnabel mit schwarzem Höcker. Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.22 0" semi-axis-a="0.17 0.115 0.26" color="#1a1a1a"></a-ellipsoid>
+      <a-sphere position="0 0.39 0.17" radius="0.115" color="#1a1a1a"></a-sphere>
+      <!-- Weißer Augenfleck = ERKENNUNGSMERKMAL -->
+      <a-sphere position="0.08 0.4 0.24" radius="0.025" color="white"></a-sphere>
+      <!-- Orangeroter Schnabel -->
+      <a-box position="0 0.38 0.3" width="0.05" height="0.035" depth="0.1" color="#e67e22"></a-box>
+      <a-box position="0 0.41 0.3" width="0.04" height="0.03" depth="0.08" color="#1a1a1a"></a-box>
+      <a-cylinder position="-0.065 0.04 -0.04" radius="0.022" height="0.11" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.065 0.04 -0.04" radius="0.022" height="0.11" color="#2c2c2c"></a-cylinder>
+      <a-text value="Samterpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.65 0"></a-text>
+    </a-entity>
+
+    <!-- Trauerente Erpel -->
+    <a-entity id="trauererpel" class="clickable" position="3.8 0 0"
+      data-info="Trauererpel ♂: GANZ SCHWARZ, GELBER SCHNABELHÖCKER (Unterschied zur Samtente!). Jagdzeit: 1.10.–15.1."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.21 0" semi-axis-a="0.16 0.108 0.24" color="#1a1a1a"></a-ellipsoid>
+      <a-sphere position="0 0.38 0.16" radius="0.108" color="#1a1a1a"></a-sphere>
+      <!-- Gelber Schnabelhöcker = ERKENNUNGSMERKMAL (Unterschied zu Samtente) -->
+      <a-box position="0 0.37 0.28" width="0.05" height="0.032" depth="0.09" color="#1a1a1a"></a-box>
+      <a-sphere position="0 0.4 0.29" radius="0.022" color="#f1c40f"></a-sphere>
+      <a-cylinder position="-0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.06 0.04 -0.04" radius="0.02" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Trauererpel ♂\nJagdbar" align="center" color="#27ae60"
+        width="1.2" position="0 0.62 0"></a-text>
+    </a-entity>
+
+  </a-entity><!-- Ende Q3 -->
+
+
+  <!-- ======================================================== -->
+  <!-- QUADRANT 4: Tauchenten GESCHONT — hinten rechts          -->
+  <!-- ======================================================== -->
+  <a-entity id="q4" position="3.5 0 -5">
+
+    <a-entity position="0 2.2 0">
+      <a-plane width="3.4" height="0.9" color="#3a0a0a" opacity="0.95"></a-plane>
+      <a-text value="TAUCHENTEN – GESCHONT" align="center" color="#e74c3c"
+        width="3.1" position="0 0.15 0.01" font="exo2bold"></a-text>
+      <a-text value="Ganzjährig geschont – Nicht jagdbar!" align="center"
+        color="white" width="2.9" position="0 -0.18 0.01"></a-text>
+    </a-entity>
+
+    <!-- Eiderente Erpel -->
+    <a-entity id="eidererpel" class="clickable" position="-2.5 0 0"
+      data-info="Eidererpel ♂: WEISS-SCHWARZ, markanter dreieckiger STIRNFORTSATZ am Schnabel. Große Meeresente. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.23 0" semi-axis-a="0.2 0.13 0.32" color="white"></a-ellipsoid>
+      <a-sphere position="0 0.43 0.18" radius="0.13" color="white"></a-sphere>
+      <!-- Schwarze Kappe -->
+      <a-box position="0 0.52 0.15" width="0.28" height="0.06" depth="0.22" color="#1a1a1a"></a-box>
+      <!-- Stirnfortsatz = ERKENNUNGSMERKMAL -->
+      <a-box position="0 0.44 0.31" width="0.07" height="0.035" depth="0.13" color="#a0a060"></a-box>
+      <a-box position="0 0.46 0.26" width="0.1" height="0.06" depth="0.05" color="#a0a060"></a-box>
+      <!-- Schwarzer Bauch -->
+      <a-box position="0 0.1 0" width="0.35" height="0.08" depth="0.5" color="#1a1a1a"></a-box>
+      <a-cylinder position="-0.08 0.04 -0.05" radius="0.025" height="0.12" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.08 0.04 -0.05" radius="0.025" height="0.12" color="#2c2c2c"></a-cylinder>
+      <a-text value="Eidererpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.3" position="0 0.75 0"></a-text>
+    </a-entity>
+
+    <!-- Eisente Erpel -->
+    <a-entity id="eiserpel" class="clickable" position="-0.8 0 0"
+      data-info="Eiserpel ♂: Kleiner Kopf, LANGER SPITZER SCHWANZ im Winterkleid. Arktische Tauchente. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.19 0" semi-axis-a="0.14 0.09 0.22" color="white"></a-ellipsoid>
+      <a-sphere position="0 0.35 0.14" radius="0.09" color="#a08060"></a-sphere>
+      <a-box position="0 0.34 0.24" width="0.035" height="0.025" depth="0.07" color="#d0b080"></a-box>
+      <!-- Langer Spitzschwanz -->
+      <a-cone position="0 0.25 -0.38" radius-bottom="0.03" radius-top="0.004" height="0.28"
+        color="#1a1a1a" rotation="-30 0 0"></a-cone>
+      <a-cylinder position="-0.05 0.04 -0.04" radius="0.017" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.05 0.04 -0.04" radius="0.017" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Eiserpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.58 0"></a-text>
+    </a-entity>
+
+    <!-- Moorente Erpel -->
+    <a-entity id="moorerpel" class="clickable" position="0.7 0 0"
+      data-info="Moorerpel ♂: Dunkelbraun, weißer Bürzel. Sehr selten in Bayern. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.19 0" semi-axis-a="0.14 0.09 0.21" color="#4a2a10"></a-ellipsoid>
+      <a-sphere position="0 0.35 0.14" radius="0.095" color="#3a1a08"></a-sphere>
+      <a-box position="0 0.34 0.25" width="0.038" height="0.028" depth="0.07" color="#3a2a18"></a-box>
+      <!-- Weißer Bürzel -->
+      <a-box position="0 0.22 -0.14" width="0.12" height="0.06" depth="0.08" color="white"></a-box>
+      <!-- Geschwänztes Schwanzende hoch -->
+      <a-cone position="0 0.32 -0.2" radius-bottom="0.04" radius-top="0.008" height="0.15"
+        color="#3a2a10" rotation="-70 0 0"></a-cone>
+      <a-cylinder position="-0.05 0.04 -0.04" radius="0.017" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.05 0.04 -0.04" radius="0.017" height="0.1" color="#2c2c2c"></a-cylinder>
+      <a-text value="Moorerpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.58 0"></a-text>
+    </a-entity>
+
+    <!-- Kolbenente Erpel -->
+    <a-entity id="kolbenerpel" class="clickable" position="2 0 0"
+      data-info="Kolbenerpel ♂: KASTANIENROTER Kopf (Ähnlichkeit Tafelente!), grauer Körper, ROSAFARBENER Schnabel. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.21 0" semi-axis-a="0.165 0.11 0.25" color="#b0b0b0"></a-ellipsoid>
+      <!-- Kastanienroter Kopf -->
+      <a-sphere position="0 0.4 0.16" radius="0.12" color="#9B2400"></a-sphere>
+      <!-- Rosafarbener Schnabel = ERKENNUNGSMERKMAL -->
+      <a-box position="0 0.39 0.3" width="0.048" height="0.033" depth="0.1" color="#ff9eb5"></a-box>
+      <a-cylinder position="-0.065 0.04 -0.04" radius="0.022" height="0.12" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.065 0.04 -0.04" radius="0.022" height="0.12" color="#2c2c2c"></a-cylinder>
+      <a-text value="Kolbenerpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.65 0"></a-text>
+    </a-entity>
+
+    <!-- Schellente Erpel -->
+    <a-entity id="schellerpel" class="clickable" position="3.4 0 0"
+      data-info="Schellerpel ♂: Grün glänzender Kopf, WEISSER WANGENFLECK (Erkennungsmerkmal!), GELBE AUGEN. GESCHONT."
+      onclick="showDetail(this)">
+      <a-ellipsoid position="0 0.21 0" semi-axis-a="0.16 0.108 0.24" color="white"></a-ellipsoid>
+      <!-- Grün-schwarzer Kopf -->
+      <a-sphere position="0 0.39 0.16" radius="0.11" color="#0d3d0d"></a-sphere>
+      <!-- Weißer Wangenfleck = ERKENNUNGSMERKMAL -->
+      <a-sphere position="0.08 0.37 0.24" radius="0.028" color="white"></a-sphere>
+      <a-sphere position="-0.08 0.37 0.24" radius="0.028" color="white"></a-sphere>
+      <!-- Gelbe Augen -->
+      <a-sphere position="0.07 0.41 0.24" radius="0.018" color="#f1c40f"></a-sphere>
+      <a-sphere position="-0.07 0.41 0.24" radius="0.018" color="#f1c40f"></a-sphere>
+      <a-box position="0 0.38 0.28" width="0.038" height="0.028" depth="0.07" color="#2a2a2a"></a-box>
+      <!-- Schwarzer Rücken -->
+      <a-box position="0 0.26 -0.03" width="0.15" height="0.06" depth="0.25" color="#1a1a1a"></a-box>
+      <a-cylinder position="-0.065 0.04 -0.04" radius="0.02" height="0.11" color="#2c2c2c"></a-cylinder>
+      <a-cylinder position="0.065 0.04 -0.04" radius="0.02" height="0.11" color="#2c2c2c"></a-cylinder>
+      <a-text value="Schellerpel ♂\nGESCHONT" align="center" color="#e74c3c"
+        width="1.2" position="0 0.63 0"></a-text>
+    </a-entity>
+
+  </a-entity><!-- Ende Q4 -->
+
+
+  <!-- Quadranten-Beschriftung am Boden -->
+  <a-text value="SCHWIMMENTEN\nJAGDBAR"
+    position="-4 0.05 3" rotation="-90 0 0" color="#27ae60"
+    width="3" align="center" font="exo2bold"></a-text>
+  <a-text value="SCHWIMMENTEN\nGESCHONT"
+    position="3.5 0.05 3" rotation="-90 0 0" color="#e74c3c"
+    width="3" align="center" font="exo2bold"></a-text>
+  <a-text value="TAUCHENTEN\nJAGDBAR"
+    position="-4.5 0.05 -4" rotation="-90 0 0" color="#27ae60"
+    width="3" align="center" font="exo2bold"></a-text>
+  <a-text value="TAUCHENTEN\nGESCHONT"
+    position="4 0.05 -4" rotation="-90 0 0" color="#e74c3c"
+    width="3" align="center" font="exo2bold"></a-text>
+
+  <!-- Beleuchtung -->
+  <a-light type="ambient" color="#334466" intensity="0.6"></a-light>
+  <a-light type="directional" position="2 8 3" color="#ffffff" intensity="0.9"></a-light>
+  <a-light type="point" position="-4 3 2" color="#7fb3d3" intensity="0.5"></a-light>
+  <a-light type="point" position="4 3 2" color="#e74c3c" intensity="0.3"></a-light>
+  <a-light type="point" position="-4 3 -4" color="#27ae60" intensity="0.4"></a-light>
+  <a-light type="point" position="4 3 -4" color="#e74c3c" intensity="0.3"></a-light>
+
+</a-scene>
+
+<script>
+  // A-Frame Ellipsoid registrieren
+  AFRAME.registerGeometry('ellipsoid', {
+    schema: { semiAxisA: {type: 'vec3', default: {x:0.5, y:0.3, z:0.7}} },
+    init: function (data) {
+      const g = new THREE.SphereGeometry(1, 16, 12);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        pos.setX(i, pos.getX(i) * data.semiAxisA.x);
+        pos.setY(i, pos.getY(i) * data.semiAxisA.y);
+        pos.setZ(i, pos.getZ(i) * data.semiAxisA.z);
+      }
+      g.computeVertexNormals();
+      this.geometry = g;
+    }
+  });
+
+  // Ellipsoid-Shorthand für a-ellipsoid
+  AFRAME.registerPrimitive('a-ellipsoid', {
+    defaultComponents: { geometry: {primitive: 'ellipsoid'}, material: {} },
+    mappings: {
+      'semi-axis-a': 'geometry.semiAxisA',
+      color: 'material.color',
+      opacity: 'material.opacity'
+    }
+  });
+
+  function showDetail(el) {
+    const txt = el.getAttribute('data-info');
+    if (txt) document.getElementById('detail-text').textContent = '► ' + txt;
+  }
+
+  function startAR() {
+    const scene = document.getElementById('scene');
+    if (navigator.xr) {
+      navigator.xr.isSessionSupported('immersive-ar').then(supported => {
+        if (supported) {
+          scene.enterAR();
+        } else {
+          alert('AR nicht unterstützt.\n\nFür iPhone: Installiere "WebXR Viewer" (Mozilla) aus dem App Store und öffne diese Seite dort.\n\nAlternativ: Nutze den 3D-Modus.');
+        }
+      });
+    } else {
+      alert('WebXR nicht verfügbar.\n\nFür iPhone AR: Installiere "WebXR Viewer" (Mozilla) aus dem App Store und öffne dort diese Datei.\n\nJetzt läuft die App im 3D-Modus.');
+    }
+  }
+
+  function startVR() {
+    const scene = document.getElementById('scene');
+    scene.enterVR();
+  }
+
+  function resetCamera() {
+    const rig = document.getElementById('rig');
+    rig.setAttribute('position', '0 1.6 4');
+    const cam = document.getElementById('cam');
+    cam.setAttribute('rotation', '0 0 0');
+    document.getElementById('detail-text').textContent = '';
+  }
+
+  // Touch-Drag für Kamerabewegung auf Mobile
+  let lastTouch = null;
+  document.addEventListener('touchstart', e => { lastTouch = e.touches[0]; }, {passive: true});
+  document.addEventListener('touchmove', e => {
+    if (e.touches.length !== 2 || !lastTouch) return;
+    const t = e.touches[0];
+    const dx = (t.clientX - lastTouch.clientX) * 0.03;
+    const dz = (t.clientY - lastTouch.clientY) * 0.03;
+    const rig = document.getElementById('rig');
+    const pos = rig.object3D.position;
+    rig.setAttribute('position', `${pos.x - dx} ${pos.y} ${pos.z - dz}`);
+    lastTouch = t;
+  }, {passive: true});
+</script>
+
+</body>
+</html>
